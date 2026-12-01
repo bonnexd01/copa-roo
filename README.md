@@ -2,6 +2,8 @@
 
 # Copa Roo: o dossel de Rondonópolis
 
+**Abrir o app:** [copa-roo.vercel.app](https://copa-roo.vercel.app). Cópia no GitHub Pages: [bonnexd01.github.io/copa-roo](https://bonnexd01.github.io/copa-roo/).
+
 **Copa Roo** é um aplicativo de celular, que abre no navegador e pode ser instalado na tela inicial, sobre o dossel de Rondonópolis (MT). O nome junta a *copa* das árvores com *Roo*, o apelido da cidade.
 
 Abra o app, toque em 📍 ou em qualquer ponto do mapa e ele responde:
