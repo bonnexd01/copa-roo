@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Copa Roo</title>
+<meta name="description" content="Copa Roo: o mapa do dossel de Rondonópolis sobre imagem de satélite. Descubra em qual espaço verde você está, quanta sombra de árvore tem em volta e onde fica o verde mais próximo.">
+<meta name="theme-color" content="#1f5b31">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css">
+<style>
+  :root {
+    --verde: #1f5b31; --verde2: #2f7a3d; --verde3: #6aa24c; --claro: #eef4ea; --fundo: #ffffff; --texto: #1b2119;
+    --mut: #5d665a; --linha: #dfe6db; --vermelho: #e0312b; --sombra: 0 6px 24px rgba(20, 40, 20, .18);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--texto); font: 15px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  #mapa { position: fixed; inset: 0; }
+  /* topo */
+  #topo { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; align-items: center; z-index: 3; pointer-events: none; }
+  #marca { display: flex; align-items: center; gap: 8px; background: var(--fundo); border-radius: 999px; padding: 6px 14px 6px 8px; box-shadow: var(--sombra); pointer-events: auto; }
+  #marca img { width: 30px; height: 30px; }
+  #marca b { font-size: 18px; letter-spacing: .01em; color: var(--verde); }
+  #marca span { font-size: 11.5px; color: var(--mut); display: block; margin-top: -3px; }
+  #busca { flex: 1; min-width: 0; max-width: 360px; border: 0; border-radius: 999px; padding: 11px 16px; font: inherit; box-shadow: var(--sombra); pointer-events: auto; background: var(--fundo); color: var(--texto); }
+  #busca:focus { outline: 2px solid var(--verde3); }
+  /* botão GPS */
+  #gps { position: fixed; right: 12px; z-index: 3; width: 54px; height: 54px; border-radius: 50%; border: 0; background: var(--verde); color: #fff;
+         box-shadow: var(--sombra); cursor: pointer; display: grid; place-items: center; bottom: calc(var(--alturaPainel, 46vh) + 14px); transition: bottom .25s; }
+  #gps svg { width: 26px; height: 26px; }
+  #gps.ativo { background: var(--vermelho); }
+  #camadas { position: fixed; right: 12px; z-index: 3; bottom: calc(var(--alturaPainel, 46vh) + 78px); display: flex; flex-direction: column; gap: 6px; transition: bottom .25s; }
+  #camadas button { border: 0; border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 12.5px; background: var(--fundo); color: var(--mut); box-shadow: var(--sombra); cursor: pointer; text-align: left; }
+  #camadas button.on { color: var(--verde); font-weight: 600; }
+  #fundo { display: flex; background: var(--fundo); border-radius: 10px; box-shadow: var(--sombra); overflow: hidden; }
+  #fundo button { box-shadow: none; border-radius: 0; flex: 1; text-align: center; padding: 7px 9px; }
+  #fundo button.on { background: var(--verde); color: #fff; font-weight: 650; }
+  #camadas button i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  /* painel */
+  #painel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; background: var(--fundo); border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(20,40,20,.16);
+            height: var(--alturaPainel, 46vh); display: flex; flex-direction: column; transition: height .25s; padding-bottom: env(safe-area-inset-bottom); }
+  #puxador { width: 100%; padding: 8px 0 2px; border: 0; background: none; cursor: pointer; }
+  #puxador::before { content: ""; display: block; width: 42px; height: 5px; border-radius: 3px; background: var(--linha); margin: auto; }
+  #abas { display: flex; gap: 4px; padding: 4px 12px 8px; border-bottom: 1px solid var(--linha); }
+  #abas button { flex: 1; border: 0; background: none; font: inherit; font-size: 13.5px; padding: 8px 4px; border-radius: 10px; color: var(--mut); cursor: pointer; }
+  #abas button.on { background: var(--claro); color: var(--verde); font-weight: 650; }
+  .aba { display: none; overflow-y: auto; padding: 14px 16px 24px; flex: 1; }
+  .aba.on { display: block; }
+  h2 { font-size: 21px; margin: 0 0 2px; line-height: 1.2; }
+  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); margin: 18px 0 8px; }
+  .sub { color: var(--mut); font-size: 13.5px; margin: 0 0 12px; }
+  .etiqueta { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--claro); color: var(--verde); margin-bottom: 8px; }
+  .etiqueta.fora { background: #f3efe9; color: #8a6a3b; }
+  .numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 4px; }
+  .num { background: var(--claro); border-radius: 12px; padding: 10px; }
+  .num b { display: block; font-size: 22px; color: var(--verde); line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .num span { font-size: 11.5px; color: var(--mut); }
+  .barra { height: 8px; background: var(--linha); border-radius: 4px; overflow: hidden; margin: 6px 0 2px; }
+  .barra i { display: block; height: 100%; background: linear-gradient(90deg, var(--verde3), var(--verde)); }
+  .perto { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--linha); }
+  .perto .seta { width: 36px; height: 36px; border-radius: 50%; background: var(--claro); display: grid; place-items: center; flex: none; color: var(--verde); font-weight: 700; }
+  .perto div { flex: 1; min-width: 0; }
+  .perto b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .perto span { font-size: 12.5px; color: var(--mut); }
+  .btn { border: 0; border-radius: 10px; background: var(--verde); color: #fff; font: inherit; font-size: 13px; font-weight: 600; padding: 8px 12px; cursor: pointer; text-decoration: none; white-space: nowrap; }
+  .btn.sec { background: var(--claro); color: var(--verde); }
+  .linhas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .lista { list-style: none; padding: 0; margin: 0; }
+  .lista li { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--linha); cursor: pointer; }
+  .lista li .pos { width: 30px; text-align: right; color: var(--mut); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .lista li .nome { flex: 1; min-width: 0; }
+  .lista li .nome small { display: block; color: var(--mut); font-size: 12px; }
+  .lista li .val { font-weight: 650; color: var(--verde); font-variant-numeric: tabular-nums; }
+  .filtros { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .filtros button { border: 1px solid var(--linha); background: var(--fundo); border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 12.5px; cursor: pointer; color: var(--mut); }
+  .filtros button.on { border-color: var(--verde3); color: var(--verde); background: var(--claro); }
+  .nota { font-size: 12.5px; color: var(--mut); background: #f7f8f5; border-radius: 10px; padding: 10px 12px; margin-top: 12px; }
+  .sobre p { margin: 0 0 10px; }
+  .sobre li { margin-bottom: 6px; }
+  .maplibregl-ctrl-attrib { font-size: 10px; }
+  .marcador { width: 20px; height: 20px; border-radius: 50%; background: var(--vermelho); border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(224,49,43,.25); }
+  .marcador.explorar { background: #fff; border: 4px solid var(--verde); box-shadow: 0 0 0 6px rgba(31,91,49,.2); }
+  @media (max-width: 899px) {
+    #topo { right: 54px; }
+    #marca { padding: 5px 10px 5px 6px; } #marca span { display: none; } #marca b { font-size: 16px; } #marca img { width: 26px; height: 26px; }
+    #busca { padding: 10px 12px; font-size: 14px; }
+    #camadas button { font-size: 11.5px; padding: 5px 8px; }
+  }
+  /* computador: painel lateral */
+  @media (min-width: 900px) {
+    #painel { left: 12px; right: auto; top: 70px; bottom: 12px; width: 400px; height: auto !important; border-radius: 16px; box-shadow: var(--sombra); }
+    #puxador { display: none; }
+    #gps { bottom: 24px !important; }
+    #camadas { bottom: 88px !important; }
+    #busca { max-width: 400px; }
+  }
+</style>
+</head>
+<body>
+<div id="mapa" role="application" aria-label="Mapa do dossel de Rondonópolis"></div>
+<div id="topo">
+  <div id="marca"><img src="icones/icone-192.png" alt=""><div><b>Copa Roo</b><span>o dossel de Rondonópolis</span></div></div>
+  <input id="busca" list="lugares" placeholder="Buscar bairro ou espaço verde" autocomplete="off" aria-label="Buscar bairro ou espaço verde">
+  <datalist id="lugares"></datalist>
+</div>
+<div id="camadas" aria-label="Camadas do mapa">
+  <div id="fundo" role="group" aria-label="Fundo do mapa"><button data-f="satelite" class="on">Satélite</button><button data-f="mapa">Mapa</button><button data-f="3d">3D</button></div>
+  <button data-c="sombra" class="on"><i style="background:#2b7a3c"></i>Sombra de copa</button>
+  <button data-c="espacos" class="on"><i style="background:#8fc27a;border:1px solid #2f7a3d"></i>Espaços verdes</button>
+  <button data-c="bairros" class="on"><i style="background:#fff;border:1px dashed #7d857a"></i>Bairros</button>
+  <button data-c="arvores" class="on"><i style="background:#3f8240;border-radius:50%"></i>Árvores</button>
+</div>
+<button id="gps" title="Onde estou" aria-label="Usar minha localização">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+</button>
+<section id="painel" aria-live="polite">
+  <button id="puxador" aria-label="Aumentar ou diminuir o painel"></button>
+  <nav id="abas">
+    <button data-a="aqui" class="on">Onde estou</button><button data-a="bairros">Bairros</button><button data-a="espacos">Espaços verdes</button><button data-a="sobre">Sobre</button>
+  </nav>
+  <div class="aba on" id="aba-aqui"><p class="sub">Carregando o mapa do dossel…</p></div>
+  <div class="aba" id="aba-bairros"></div>
+  <div class="aba" id="aba-espacos"></div>
+  <div class="aba sobre" id="aba-sobre"></div>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

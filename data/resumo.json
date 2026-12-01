@@ -1,0 +1,134 @@
+{
+ "app": "Copa Roo",
+ "versao_dados": "2026-12-01",
+ "imagem": {
+  "oeste": -54.72169721419099,
+  "leste": -54.51803412433939,
+  "norte": -16.39578739672382,
+  "sul": -16.543320025011393,
+  "w": 2717,
+  "h": 2052,
+  "x0_3857": -6091591.469227438,
+  "y0_3857": -1850602.9839212934,
+  "res_3857": 8.342298579892734
+ },
+ "cidade": {
+  "cobertura_mancha_urbana_pct": 12.8,
+  "mata_continua_km2": 98.6,
+  "copas_segmentadas": 159497,
+  "copas_mancha_urbana": 41947,
+  "bairros": 221,
+  "espacos_verdes": 632,
+  "area_espacos_verdes_ha": 11964.4
+ },
+ "ranking_mais_verdes": [
+  {
+   "nome": "Eliérica",
+   "cobertura_pct": 42.2,
+   "copas": 176
+  },
+  {
+   "nome": "Chácara Nossa Senhora da Guia",
+   "cobertura_pct": 41.1,
+   "copas": 330
+  },
+  {
+   "nome": "Vila Goulart",
+   "cobertura_pct": 40.7,
+   "copas": 2565
+  },
+  {
+   "nome": "Núcleo Habitacional Verde Teto",
+   "cobertura_pct": 39.9,
+   "copas": 331
+  },
+  {
+   "nome": "Recanto Maria Flávia",
+   "cobertura_pct": 37.0,
+   "copas": 264
+  },
+  {
+   "nome": "Vila Canaã",
+   "cobertura_pct": 36.6,
+   "copas": 51
+  },
+  {
+   "nome": "Chácara Pica-Pau",
+   "cobertura_pct": 36.5,
+   "copas": 573
+  },
+  {
+   "nome": "São Rosalvo",
+   "cobertura_pct": 36.2,
+   "copas": 601
+  },
+  {
+   "nome": "Jardim Residencial Lageadinho",
+   "cobertura_pct": 36.0,
+   "copas": 51
+  },
+  {
+   "nome": "Jardim Santa Rosa",
+   "cobertura_pct": 34.7,
+   "copas": 74
+  }
+ ],
+ "ranking_menos_verdes": [
+  {
+   "nome": "Residencial Três Américas",
+   "cobertura_pct": 0.1,
+   "copas": 2
+  },
+  {
+   "nome": "Jardim Residencial Sunflower",
+   "cobertura_pct": 0.1,
+   "copas": 6
+  },
+  {
+   "nome": "João Antônio Fagundes",
+   "cobertura_pct": 1.0,
+   "copas": 25
+  },
+  {
+   "nome": "Setor Residencial Granville I",
+   "cobertura_pct": 1.2,
+   "copas": 48
+  },
+  {
+   "nome": "Setor Residencial Granville II",
+   "cobertura_pct": 1.3,
+   "copas": 52
+  },
+  {
+   "nome": "Residencial Margaridas",
+   "cobertura_pct": 1.5,
+   "copas": 34
+  },
+  {
+   "nome": "Jardim Bispo Pedro Casaldaliga",
+   "cobertura_pct": 2.2,
+   "copas": 78
+  },
+  {
+   "nome": "Parque das Rosas",
+   "cobertura_pct": 2.3,
+   "copas": 20
+  },
+  {
+   "nome": "Residencial Azaléia",
+   "cobertura_pct": 2.6,
+   "copas": 46
+  },
+  {
+   "nome": "Núcleo Habitacional São José II",
+   "cobertura_pct": 4.5,
+   "copas": 89
+  }
+ ],
+ "fontes": [
+  "Dossel: Meta/WRI High Resolution Canopy Height (Tolan et al. 2024), CC BY 4.0, imagem Maxar ~2018–2020",
+  "Copas: segmentação automatizada (LIS Pro 3D Forestry ALS adaptado)",
+  "Bairros, parques, praças, rios: © colaboradores do OpenStreetMap (ODbL)",
+  "Mapa de fundo: OpenFreeMap / OpenMapTiles © OpenStreetMap"
+ ]
+}
