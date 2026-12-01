@@ -24,8 +24,13 @@ OUT = os.path.join(PASTA, "07_vegetacao"); os.makedirs(OUT, exist_ok=True)
 RAIO_CORE = 9000      # m: partes da mancha urbana a até 9 km do centro (cidade principal)
 MARGEM = 1500         # m: borda de entorno (matas ciliares, chácaras)
 RES = 1.0
-meta = json.load(open(os.path.join(PASTA, "06_visual", "data", "meta.json")))
-cx, cy = meta["centro_utm"]; EPSG = meta["epsg"]
+# centro da cidade principal = mediana dos centróides dos prédios (a mesma definição do visualizador 06)
+_m = os.path.join(PASTA, "06_visual", "data", "meta.json")
+if os.path.exists(_m):
+    meta = json.load(open(_m)); cx, cy = meta["centro_utm"]; EPSG = meta["epsg"]
+else:
+    _ed = gpd.read_file(os.path.join(PASTA, "02_preparados", "edificios.gpkg"))
+    _c = _ed.geometry.centroid; cx, cy = float(np.median(_c.x)), float(np.median(_c.y)); EPSG = int(_ed.crs.to_epsg())
 aoi = gpd.read_file(os.path.join(PASTA, "02_preparados", "AOI.gpkg")).explode(index_parts=False)
 c = aoi.geometry.centroid
 core = aoi[np.hypot(c.x - cx, c.y - cy) < RAIO_CORE]

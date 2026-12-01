@@ -37,6 +37,16 @@ Os bairros quase sem copa são loteamentos novos. A imagem do dossel (2018–202
 
 ## Como foi feito
 
+O processo completo está em **[docs/COMO_FOI_FEITO.md](docs/COMO_FOI_FEITO.md)**: dados, etapas, calibração, figuras de conferência, problemas corrigidos e limites. O código de todas as etapas está em [`scripts/`](scripts), e um único comando reproduz os dados do app:
+
+```
+pip install -r scripts/requirements.txt
+python scripts/rodar_copa_roo.py trabalho/rondonopolis .
+```
+
+Resumo:
+
+
 1. **Dossel:** Meta/WRI High Resolution Canopy Height (Tolan et al. 2024), 1 m, CC BY 4.0. É o resultado de uma IA aplicada a imagens Maxar de 2018–2020, lido por HTTP Range só na caixa da cidade.
 2. **Copas:** automação da análise florestal do LIS Pro 3D (Forestry ALS) adaptada ao CHM: unidades de 100 m com borda de 20 m, segmentação *seed to saddle* calibrada (σ = 0,5 m, limiar 0,5 m) e Tree Shape Metrics.
 3. **Espaços verdes:**
@@ -46,7 +56,7 @@ Os bairros quase sem copa são loteamentos novos. A imagem do dossel (2018–202
 4. **Bairros:** limites `admin_level` 10 do OSM. A malha oficial do IBGE (Censo 2022) não foi alcançada nesta rede.
 5. **Sombra em volta:** o app lê a camada de cobertura (PNG em Web Mercator, 8 m) e tira a média num raio de 100 m.
 
-Os scripts estão no motor `cidade-3d`: `07`–`08` (dossel), `11` (análise florestal) e `13_app_dados.py` (dados do app).
+Scripts: `01`–`02` (dados e mancha urbana), `07`–`08` (dossel), `11` (análise florestal), `13` (dados do app), `rodar_copa_roo.py` (tudo em sequência) e `sensibilidade_segmentacao.py` (calibração).
 
 ## Limites
 
@@ -55,7 +65,7 @@ Os scripts estão no motor `cidade-3d`: `07`–`08` (dossel), `11` (análise flo
 - Dentro de mata fechada as copas não se separam: ali o número é de copas visíveis, não de árvores.
 - Os limites de bairro do OSM podem diferir dos oficiais da prefeitura.
 
-## Rodar localmente
+## Rodar o app localmente
 
 ```
 python -m http.server 8769

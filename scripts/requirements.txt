@@ -1,0 +1,11 @@
+# Python 3.12 (testado em 01/12/2026)
+numpy>=1.26
+scipy>=1.13          # watershed_ift (segmentação de copas), filtros
+pandas>=2.2
+geopandas>=1.0
+shapely>=2.1         # constrained_delaunay_triangles (visualizador 3D)
+pyproj>=3.6
+rasterio>=1.3
+requests>=2.31
+truststore>=0.9      # usa os certificados do sistema (redes com inspeção de TLS)
+Pillow>=10
