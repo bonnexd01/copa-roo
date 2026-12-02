@@ -210,6 +210,7 @@ function cartaoEspaco(p, titulo) {
     <div class="numeros"><div class="num"><b>${fmt(p.cobertura_pct)}%</b><span>de copa</span></div>
     <div class="num"><b>${p.altura_media_m ? fmt(p.altura_media_m) + ' m' : '–'}</b><span>altura média do dossel</span></div>
     <div class="num"><b>${fmt(p.copas)}</b><span>copas medidas</span></div></div>
+    ${p.altura_topo_m ? `<p class="sub">Copas mais altas: <b>${fmt(p.altura_topo_m)} m</b> <span title="Ajustado com LiDAR do Global Canopy Atlas">· ajustado com LiDAR ✓</span></p>` : ''}
     ${p.nota ? `<p class="nota">${p.nota}</p>` : ''}`;
 }
 function local(lon, lat, origem) {
@@ -283,7 +284,7 @@ function mostrarBairro(o) {
     <h2>${p.nome}</h2><p class="sub">${fmt(p.area_ha, 0)} ha</p>
     <div class="numeros"><div class="num"><b>${fmt(p.cobertura_pct, 1)}%</b><span>coberto por copa</span></div>
     <div class="num"><b>${fmt(p.copa_ha, 1)} ha</b><span>de copa</span></div><div class="num"><b>${fmt(p.copas)}</b><span>copas medidas</span></div></div>
-    <p class="sub">Altura média do dossel onde há copa: <b>${p.altura_media_m ? fmt(p.altura_media_m) + ' m' : '–'}</b> · ${fmt(p.copas_ha, 1)} copas por hectare.</p>
+    <p class="sub">Altura média do dossel onde há copa: <b>${p.altura_media_m ? fmt(p.altura_media_m) + ' m' : '–'}</b> · ${fmt(p.copas_ha, 1)} copas por hectare.${p.altura_topo_m ? ` Copas mais altas: <b>${fmt(p.altura_topo_m)} m</b> (ajustado com LiDAR ✓).` : ''}</p>
     <h3>Espaços verdes no bairro</h3><ul class="lista" id="evBairro"></ul>`;
   const lista = EV.filter(e => e.p.bairro === p.nome).sort((a, b) => b.p.area_ha - a.p.area_ha).slice(0, 25);
   $('#evBairro').innerHTML = lista.length ? lista.map(e => `<li data-i="${e.i}"><span class="nome">${e.p.nome}<small>${e.p.tipo}</small></span><span class="val">${fmt(e.p.area_ha, 1)} ha</span></li>`).join('')
@@ -331,6 +332,27 @@ $('#busca').addEventListener('change', e => { const f = nomes.get(e.target.value
 
 // ---------- sobre ----------
 const c = resumo.cidade;
+// validação do dossel Meta com LiDAR do Global Canopy Atlas (gráfico Meta × LiDAR)
+function grafValidacao() {
+  const v = resumo.validacao_gca; if (!v) return '';
+  const W = 300, H = 210, m = 34, mx = 42, esc = t => m + t / mx * (W - m - 8), escY = t => H - m - t / mx * (H - m - 10);
+  const eixos = [0, 10, 20, 30, 40].map(t => `<line x1="${esc(t)}" y1="${escY(0)}" x2="${esc(t)}" y2="${escY(mx)}" stroke="#e4e9e1"/><text x="${esc(t)}" y="${H - m + 14}" font-size="10" text-anchor="middle" fill="#5d665a">${t}</text>
+    <line x1="${esc(0)}" y1="${escY(t)}" x2="${esc(mx)}" y2="${escY(t)}" stroke="#e4e9e1"/><text x="${m - 6}" y="${escY(t) + 3}" font-size="10" text-anchor="end" fill="#5d665a">${t}</text>`).join('');
+  const pts = v.pontos.map(([mm, lm, m99, l99, nome]) => `<circle cx="${esc(mm)}" cy="${escY(lm)}" r="3.4" fill="#6aa24c"><title>${nome} · média: Meta ${mm} m, LiDAR ${lm} m</title></circle>
+    <circle cx="${esc(m99)}" cy="${escY(l99)}" r="3.4" fill="#1f5b31" fill-opacity=".85"><title>${nome} · copas altas (p99): Meta ${m99} m, LiDAR ${l99} m</title></circle>`).join('');
+  const a = v.correcao_topo.a, b = v.correcao_topo.b, h = v.correcao_topo.h_cal_meta_m;
+  return `<h3>Validação com LiDAR</h3>
+  <p>As alturas vêm de um mapa feito por IA. Para saber o quanto ele erra no Cerrado, ele foi comparado com <b>LiDAR aéreo</b> (laser) do <b>Global Canopy Atlas</b>, em ${v.n_locais} levantamentos de savana e floresta seca no Brasil (${v.anos_lidar}).</p>
+  <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gráfico: altura do mapa de IA contra altura do LiDAR em ${v.n_locais} locais">
+    ${eixos}<line x1="${esc(0)}" y1="${escY(0)}" x2="${esc(mx)}" y2="${escY(mx)}" stroke="#9aa396" stroke-dasharray="4 3"/>
+    <line x1="${esc(b < 0 ? -b / a : 0)}" y1="${escY(a * (b < 0 ? -b / a : 0) + b)}" x2="${esc(h)}" y2="${escY(a * h + b)}" stroke="#1f5b31" stroke-width="1.6"/>
+    ${pts}<text x="${(W + m) / 2}" y="${H - 4}" font-size="10.5" text-anchor="middle" fill="#1b2119">mapa de IA (Meta/WRI), metros</text>
+    <text x="10" y="${(H - m) / 2}" font-size="10.5" text-anchor="middle" fill="#1b2119" transform="rotate(-90 10 ${(H - m) / 2})">LiDAR, metros</text></svg>
+  <p class="sub"><span style="color:#6aa24c">●</span> altura média · <span style="color:#1f5b31">●</span> copas mais altas (p99) · tracejado: acerto perfeito</p>
+  <ul><li><b>Altura média:</b> o mapa erra pouco (${fmt(v.media.vies_m, 1)} m em média; correlação ${fmt(v.media.r, 2)}).</li>
+  <li><b>Copas mais altas:</b> o mapa achata as árvores altas (${fmt(v.p99.vies_m, 1)} m). Por isso as "copas mais altas" e a altura de cada árvore no Copa Roo são ajustadas pela reta verde: altura = ${fmt(a, 2)} × mapa ${b < 0 ? '−' : '+'} ${fmt(Math.abs(b), 1)} m, sem baixar nenhuma árvore e sem passar da faixa medida.</li>
+  <li>Rondonópolis não tem LiDAR no atlas; o levantamento mais próximo fica a ${v.lidar_mais_proximo_km} km (Cerrado de MT).</li></ul>`;
+}
 $('#aba-sobre').innerHTML = `<h2>Copa Roo</h2><p class="sub">O mapa do dossel de Rondonópolis.</p>
   <div class="numeros"><div class="num"><b>${fmt(c.cobertura_mancha_urbana_pct, 1)}%</b><span>da cidade sob copa</span></div>
   <div class="num"><b>${fmt(c.copas_segmentadas)}</b><span>copas medidas</span></div><div class="num"><b>${fmt(c.espacos_verdes)}</b><span>espaços verdes</span></div></div>
@@ -340,12 +362,13 @@ $('#aba-sobre').innerHTML = `<h2>Copa Roo</h2><p class="sub">O mapa do dossel de
   <li><b>Copas:</b> segmentadas pela automação de análise florestal do LIS Pro 3D (Forestry ALS), adaptada a esse mapa, em blocos de 100 m.</li>
   <li><b>Matas e bosques:</b> manchas com pelo menos metade de cobertura de copa e 0,5 ha. Matas ciliares ficam a até 60 m de um rio.</li>
   <li><b>Bairros, praças, parques e rios:</b> OpenStreetMap.</li></ul>
+  ${grafValidacao()}
   <h3>Limites</h3><ul>
   <li>A copa é de 2018–2020. Árvores plantadas ou cortadas depois disso não aparecem, nem bairros abertos depois.</li>
   <li>O modelo erra a altura em cerca de 2 a 3 m e não enxerga arbustos nem gramados.</li>
   <li>Dentro de mata fechada as copas não se separam: lá o número é de copas visíveis, não de árvores.</li>
   <li>Os limites de bairro vêm do OpenStreetMap e podem diferir dos oficiais.</li></ul>
-  <p class="nota">Dados: Meta/WRI (CC BY 4.0) · © colaboradores do OpenStreetMap (ODbL) · Mapa de fundo: OpenFreeMap. Feito por Canopy Forest · Cerrado.</p>`;
+  <p class="nota">Dados: Meta/WRI (CC BY 4.0) · LiDAR: Global Canopy Atlas, Fischer et al. (CC BY 4.0) · © colaboradores do OpenStreetMap (ODbL) · Mapa de fundo: OpenFreeMap. Feito por Canopy Forest · Cerrado.</p>`;
 
 local(-54.6355, -16.4705, 'explorar');                     // começa no centro, em modo explorar
 const ajustaMargem = () => mapa.setPadding(pad());           // a área do mapa atrás do painel não conta no enquadramento

@@ -50,6 +50,29 @@ with rasterio.open(os.path.join(VEG, "cobertura_4m.tif")) as d: cov = d.read(1).
 with rasterio.open(os.path.join(VEG, "altura_4m.tif")) as d: alt = d.read(1).astype(np.float32)
 topos = gpd.read_file(os.path.join(FL, "copas_topos.gpkg"))
 
+# ---------- calibração da altura com LiDAR do Global Canopy Atlas (etapa 16) ----------
+# 29 levantamentos de LiDAR em savana e floresta seca no Brasil: a Meta acerta a altura média (viés ~ −1,3 m),
+# mas achata as copas altas (p99 ~ −6,4 m). A correção usa a reta do p99 e só sobe alturas (h' = max(h, a·h + b)).
+GCA_CSV = os.path.join(PASTA, "16_gca", "validacao_meta_vs_gca.csv")
+validacao = None
+corr_altura = lambda h: np.asarray(h, dtype=float)
+if os.path.exists(GCA_CSV):
+    _v = pd.read_csv(GCA_CSV).dropna(subset=["meta_mean"])
+    a99, b99 = np.polyfit(_v.meta_p99, _v.chm_perc99, 1); am, bm = np.polyfit(_v.meta_mean, _v.chm_mean, 1)
+    hmax_cal = float(_v.meta_p99.max())                     # fora da faixa calibrada não extrapola
+    corr_altura = lambda h, a=a99, b=b99: np.maximum(np.asarray(h, dtype=float), a * np.minimum(np.asarray(h, dtype=float), hmax_cal) + b)
+    d_m, d_99 = _v.meta_mean - _v.chm_mean, _v.meta_p99 - _v.chm_perc99
+    validacao = {"fonte": "Global Canopy Atlas (Fischer et al.), LiDAR aerotransportado, CC BY 4.0", "n_locais": int(len(_v)),
+                 "biomas": "savana (Cerrado e campos de Roraima) e floresta seca, Brasil", "anos_lidar": f"{int(_v.minyear.min())}–{int(_v.minyear.max())}",
+                 "media": {"vies_m": round(float(d_m.mean()), 2), "rmse_m": round(float(np.sqrt((d_m ** 2).mean())), 2), "r": round(float(np.corrcoef(_v.meta_mean, _v.chm_mean)[0, 1]), 2)},
+                 "p99": {"vies_m": round(float(d_99.mean()), 2), "rmse_m": round(float(np.sqrt((d_99 ** 2).mean())), 2), "r": round(float(np.corrcoef(_v.meta_p99, _v.chm_perc99)[0, 1]), 2)},
+                 "correcao_topo": {"a": round(float(a99), 3), "b": round(float(b99), 3), "regra": "altura ajustada = max(h, a·min(h, h_cal) + b)", "h_cal_meta_m": hmax_cal},
+                 "lidar_mais_proximo_km": 312,
+                 "pontos": [[round(float(r.meta_mean), 2), round(float(r.chm_mean), 2), round(float(r.meta_p99), 1), round(float(r.chm_perc99), 2), r.site] for r in _v.itertuples()]}
+    topos["HEIGHT_meta"] = topos.HEIGHT
+    topos["HEIGHT"] = np.round(corr_altura(topos.HEIGHT_meta), 1)
+    print("calibração GCA: topo ajustado = max(h, %.2f·h %+.2f) | %d copas subiram, máx %.1f → %.1f m" % (a99, b99, int((topos.HEIGHT > topos.HEIGHT_meta).sum()), topos.HEIGHT_meta.max(), topos.HEIGHT.max()))
+
 def estatisticas(gdf):
     """cobertura %, altura média do dossel (onde há copa), copas e copas/ha para cada polígono (gdf em EPSG local)."""
     lab = rasterize([(g, i + 1) for i, g in enumerate(gdf.geometry)], out_shape=cov.shape, transform=T4, fill=0, dtype="int32")
@@ -62,7 +85,9 @@ def estatisticas(gdf):
     j = gpd.sjoin(topos[["geometry"]], gdf[["geometry"]].reset_index(drop=True).assign(_i=lambda d: d.index), predicate="within")
     n = np.bincount(j["_i"].values, minlength=len(gdf))
     ha = gdf.area.values / 1e4
-    return pd.DataFrame({"cobertura_pct": np.round(100 * cob, 1), "altura_media_m": np.round(hmed, 1), "altura_max_m": hmax.astype(int),
+    jt = gpd.sjoin(topos[["HEIGHT", "geometry"]], gdf[["geometry"]].reset_index(drop=True).assign(_i=lambda d: d.index), predicate="within")
+    p90 = jt.groupby("_i").HEIGHT.quantile(0.9).reindex(range(len(gdf)))
+    return pd.DataFrame({"altura_topo_m": np.round(p90.values, 1), "cobertura_pct": np.round(100 * cob, 1), "altura_media_m": np.round(hmed, 1), "altura_max_m": hmax.astype(int),
                          "copas": n, "copas_ha": np.round(n / np.maximum(ha, 1e-6), 1), "area_ha": np.round(ha, 2)}, index=gdf.index)
 
 # ---------- bairros (OSM admin_level 10) ----------
@@ -164,15 +189,15 @@ def salvar(gdf, nome, tol, cols):
         f["geometry"]["coordinates"] = arred(f["geometry"]["coordinates"])
     json.dump(fc, open(os.path.join(OUT, nome), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(nome, "%.0f KB" % (os.path.getsize(os.path.join(OUT, nome)) / 1e3))
-salvar(bai, "bairros.geojson", 2, ["nome", "area_ha", "cobertura_pct", "altura_media_m", "copas", "copas_ha", "copa_ha", "rank_cobertura"])
-salvar(esp, "espacos_verdes.geojson", 3, ["id", "nome", "tipo", "origem", "bairro", "area_ha", "cobertura_pct", "altura_media_m", "altura_max_m", "copas", "nota"])
+salvar(bai, "bairros.geojson", 2, ["nome", "area_ha", "cobertura_pct", "altura_media_m", "altura_topo_m", "copas", "copas_ha", "copa_ha", "rank_cobertura"])
+salvar(esp, "espacos_verdes.geojson", 3, ["id", "nome", "tipo", "origem", "bairro", "area_ha", "cobertura_pct", "altura_media_m", "altura_topo_m", "altura_max_m", "copas", "nota"])
 salvar(rios_loc[rios_loc.tipo != "canal"], "rios.geojson", 3, ["nome", "tipo"])
 
 # ---------- árvores fora das matas ----------
 mata = unary_union(esp[esp.tipo.isin(["Mata", "Mata ciliar"]) & (esp.area_ha >= 1)].geometry.values)
 top = topos[~topos.within(mata)].copy()
 ll = top.to_crs(4326)
-arv = [[round(p.x, 6), round(p.y, 6), int(h), round(float(dm), 1)] for p, h, dm in zip(ll.geometry, top.HEIGHT, top.DIAMETER) if dm <= 40]
+arv = [[round(p.x, 6), round(p.y, 6), round(float(h), 1), round(float(dm), 1)] for p, h, dm in zip(ll.geometry, top.HEIGHT, top.DIAMETER) if dm <= 40]
 json.dump(arv, open(os.path.join(OUT, "arvores.json"), "w"), separators=(",", ":"))
 print("arvores.json: %d copas, %.1f MB" % (len(arv), os.path.getsize(os.path.join(OUT, "arvores.json")) / 1e6))
 
@@ -200,7 +225,9 @@ resumo = {"app": "Copa Roo", "versao_dados": "2026-12-01",
                      "bairros": int(len(bai)), "espacos_verdes": int(len(esp)), "area_espacos_verdes_ha": round(float(esp.area_ha.sum()), 1)},
           "ranking_mais_verdes": bai.sort_values("cobertura_pct", ascending=False)[["nome", "cobertura_pct", "copas"]].head(10).to_dict("records"),
           "ranking_menos_verdes": bai[bai.area_ha >= 10].sort_values("cobertura_pct")[["nome", "cobertura_pct", "copas"]].head(10).to_dict("records"),
-          "fontes": ["Dossel: Meta/WRI High Resolution Canopy Height (Tolan et al. 2024), CC BY 4.0, imagem Maxar ~2018–2020",
+          "validacao_gca": validacao,
+          "fontes": ["Altura calibrada com LiDAR do Global Canopy Atlas (Fischer et al.), CC BY 4.0",
+                     "Dossel: Meta/WRI High Resolution Canopy Height (Tolan et al. 2024), CC BY 4.0, imagem Maxar ~2018–2020",
                      "Copas: segmentação automatizada (LIS Pro 3D Forestry ALS adaptado)",
                      "Bairros, parques, praças, rios: © colaboradores do OpenStreetMap (ODbL)",
                      "Mapa de fundo: OpenFreeMap / OpenMapTiles © OpenStreetMap"]}

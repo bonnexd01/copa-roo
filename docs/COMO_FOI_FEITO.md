@@ -31,6 +31,7 @@ Os scripts estão em [`scripts/`](../scripts). O [`rodar_copa_roo.py`](../script
 | Bairros (221), praças, parques, matas, rios | OpenStreetMap (`admin_level` 10, `leisure`, `natural`, `waterway`) | ODbL | Overpass API |
 | Limite municipal | IBGE, API de malhas (5107602) | livre | API REST |
 | Relevo | TOPODATA/INPE (processamento); AWS Terrain Tiles (app) | livre | GeoTIFF / tiles Terrarium |
+| Validação da altura | Global Canopy Atlas (Fischer et al.): 29 levantamentos de LiDAR no Brasil | CC BY 4.0 | catálogo e PMTiles públicos do globalcanopyatlas.org |
 | Satélite no app | Esri World Imagery | atribuição na tela | tiles em tempo real |
 
 A malha oficial de bairros do IBGE (Censo 2022) seria a primeira escolha, mas o servidor não respondeu durante o trabalho. Por isso os limites vêm do OpenStreetMap.
@@ -88,6 +89,30 @@ Com σ = 0,5 m, a cidade dá praticamente o mesmo resultado com limiar de 0,25 e
 <p align="center"><img src="img/qa_topos_urbano_vs_mata.jpg" width="90%" alt="Dossel com os topos detectados: no centro urbano as árvores aparecem isoladas; na mata o dossel é um platô contínuo"><br><sub>Esquerda: no centro, as árvores são separáveis. Direita: na mata, o dossel da Meta é um platô.</sub></p>
 
 Resultado: **159.497 copas**, com altura mediana de 9 m e diâmetro mediano de 9,7 m.
+
+### 16: validação e calibração com LiDAR (Global Canopy Atlas)
+
+O [Global Canopy Atlas](https://globalcanopyatlas.org) (Fischer et al., CC BY 4.0) reúne 3.458 levantamentos de LiDAR aerotransportado, com CHM de 1 m. Rondonópolis não tem LiDAR; o levantamento mais próximo fica a 312 km. Mesmo assim, o atlas serve para medir o erro do dossel da Meta em paisagens parecidas.
+
+- **Locais:** os 29 levantamentos brasileiros em savana e floresta seca (transectos EBA/INPE em MT, TO, MA, RO e RR, mais Itapirapuã-GO), de 2015 a 2018.
+  - Os contornos foram lidos do `gca-sites.pmtiles` público do site ([`scripts/16_gca_locais.py`](../scripts/16_gca_locais.py), com um decodificador PMTiles/MVT próprio).
+  - Os rasters do LiDAR não puderam ser baixados nesta rede (Zenodo e ESA MAAP bloqueados). Por isso a comparação usa os resumos de cada levantamento que o próprio atlas publica: altura média e p99 do `chm_lspikefree`.
+- **Comparação:** dentro de cada contorno, o dossel da Meta foi lido e resumido da mesma forma ([`scripts/16_gca_validar_meta.py`](../scripts/16_gca_validar_meta.py); tabela em [`docs/validacao_gca/`](validacao_gca)).
+
+| | Viés (Meta − LiDAR) | RMSE | r | Reta |
+|---|---|---|---|---|
+| Altura média | −1,3 m | 2,4 m | 0,93 | LiDAR ≈ 1,03 × Meta + 0,96 |
+| Copas mais altas (p99) | −6,4 m | 7,1 m | 0,94 | LiDAR ≈ 1,49 × Meta − 4,12 |
+
+**O que entrou no app.** A Meta acerta a média, mas achata as copas altas. A altura de cada árvore e as "copas mais altas" (p90 das copas de cada bairro e espaço verde) passaram a ser **ajustadas** com a reta do p99:
+- `h' = max(h, 1,49 · min(h, 27) − 4,12)`.
+- A correção só sobe, a partir de ~8 m, e não extrapola além da faixa calibrada (27 m da Meta → 36 m).
+- A cobertura e a altura média continuam medidas pela Meta.
+
+**Limites desta calibração:**
+- É feita no nível do levantamento (~8 km²), não pixel a pixel.
+- O LiDAR (2015–2018) e as imagens da Meta (~2018–2020) não são simultâneos.
+- Os locais são savana e floresta seca, não árvores urbanas.
 
 ### 13: dados do app
 
@@ -152,5 +177,6 @@ O teste de sensibilidade roda à parte: `python scripts/sensibilidade_segmentaca
 - Satélite: Esri, Maxar, Earthstar Geographics.
 - Mapa de fundo: OpenFreeMap / OpenMapTiles.
 - Método de segmentação: adaptado dos tutoriais LIS Pro 3D (LASERDATA).
+- Validação da altura: Global Canopy Atlas, Fischer et al. (CC BY 4.0).
 
 Feito por **Canopy Forest · Cerrado**.

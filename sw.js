@@ -1,5 +1,5 @@
 // Copa Roo: guarda o app e os dados no aparelho para abrir rápido (o mapa de fundo continua vindo da rede).
-const VERSAO = 'copa-roo-2026-12-01b';
+const VERSAO = 'copa-roo-2026-12-02';
 const ARQUIVOS = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icones/icone-192.png', 'icones/icone-512.png',
   'data/resumo.json', 'data/bairros.geojson', 'data/espacos_verdes.geojson', 'data/rios.geojson', 'data/arvores.json', 'data/cobertura.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())));
