@@ -179,7 +179,7 @@ document.querySelectorAll('#camadas button').forEach(b => b.onclick = () => {
 
 // ---------- painel ----------
 const painel = $('#painel'); let alto = false;
-const altura = () => { document.documentElement.style.setProperty('--alturaPainel', alto ? '78vh' : '46vh'); if (innerWidth < 900) mapa.setPadding({ top: 70, bottom: innerHeight * (alto ? 0.78 : 0.46), left: 20, right: 20 }); };
+const altura = () => { document.documentElement.style.setProperty('--alturaPainel', alto ? '78vh' : '46vh'); document.body.classList.toggle('painel-alto', alto); if (innerWidth < 900) mapa.setPadding({ top: 70, bottom: innerHeight * (alto ? 0.78 : 0.46), left: 20, right: 20 }); };
 $('#puxador').onclick = () => { alto = !alto; altura(); };
 document.querySelectorAll('#abas button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#abas button, .aba').forEach(e => e.classList.remove('on'));
